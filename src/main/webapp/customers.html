@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Customers | Supremo Barber Shop</title>
+        <link rel="icon" type="image/svg+xml" href="images/icon.svg">
+        <script src="https://cdn.tailwindcss.com/3.4.16?plugins=forms"></script>
+        <script src="js/theme.js"></script>
+        <link href="https://cdn.jsdelivr.net/npm/flowbite@2.5.2/dist/flowbite.min.css" rel="stylesheet">
+    </head>
+    <body class="bg-gray-50">
+        <div id="app-sidebar" data-active="customers"></div>
+
+        <main class="p-4 sm:ml-64 sm:p-8">
+            <h1 class="mb-6 text-2xl font-bold text-gray-900">Customers</h1>
+            <div id="alert-area"></div>
+
+            <div class="grid gap-6 lg:grid-cols-3">
+                <form id="add-form" class="h-fit rounded-lg border border-gray-200 bg-white p-4 shadow-sm" novalidate>
+                    <h2 class="mb-4 font-semibold text-gray-900">Add customer</h2>
+                    <label for="add-name" class="mb-2 block text-sm font-medium text-gray-900">Name</label>
+                    <input type="text" id="add-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                    <label for="add-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone</label>
+                    <input type="text" id="add-phone" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="20">
+                    <button type="submit" class="w-full rounded-lg bg-primary-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-4 focus:ring-primary-300">Save</button>
+                </form>
+
+                <div class="rounded-lg border border-gray-200 bg-white shadow-sm lg:col-span-2">
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <span class="font-semibold text-gray-900">Customer list
+                            <span id="count" class="ml-1 rounded bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800">0</span></span>
+                        <input type="search" id="search" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500 sm:!w-64" placeholder="Search by name">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-600">
+                            <thead class="bg-gray-50 text-xs uppercase text-gray-700">
+                                <tr>
+                                    <th class="px-4 py-3">#</th>
+                                    <th class="px-4 py-3">Name</th>
+                                    <th class="px-4 py-3">Phone</th>
+                                    <th class="px-4 py-3">Created</th>
+                                    <th class="px-4 py-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customer-rows"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty" class="hidden py-6 text-center text-gray-500">No customers found.</div>
+                </div>
+            </div>
+        </main>
+
+        <div id="edit-modal" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-50 hidden h-full w-full items-center justify-center overflow-y-auto p-4">
+            <form id="edit-form" class="relative w-full max-w-md rounded-lg bg-white p-5 shadow" novalidate>
+                <h2 class="mb-4 text-lg font-semibold text-gray-900">Edit customer</h2>
+                <input type="hidden" id="edit-id">
+                <label for="edit-name" class="mb-2 block text-sm font-medium text-gray-900">Name</label>
+                <input type="text" id="edit-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                <label for="edit-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone</label>
+                <input type="text" id="edit-phone" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="20">
+                <div class="flex justify-end gap-2">
+                    <button type="button" id="edit-cancel" class="rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100">Cancel</button>
+                    <button type="submit" class="rounded-lg bg-primary-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-4 focus:ring-primary-300">Save changes</button>
+                </div>
+            </form>
+        </div>
+
+        <script src="js/sidebar.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/flowbite@2.5.2/dist/flowbite.min.js"></script>
+        <script>
+            // Relative URL: works under /barbermanagement/ whatever the context path is.
+            const API = 'resources/customers';
+
+            const rows = document.getElementById('customer-rows');
+            const emptyMsg = document.getElementById('empty');
+            const countBadge = document.getElementById('count');
+            const searchBox = document.getElementById('search');
+            const editModal = new Modal(document.getElementById('edit-modal'));
+            document.getElementById('edit-cancel').addEventListener('click', function () { editModal.hide(); });
+
+            function showAlert(message, type) {
+                const box = document.createElement('div');
+                box.className = 'mb-4 rounded-lg p-4 text-sm '
+                        + (type === 'success' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800');
+                box.setAttribute('role', 'alert');
+                box.textContent = message;
+                document.getElementById('alert-area').replaceChildren(box);
+            }
+
+            async function request(url, options) {
+                const response = await fetch(url, Object.assign({
+                    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}
+                }, options));
+                if (!response.ok) {
+                    let message = 'Request failed (' + response.status + ').';
+                    try {
+                        const body = await response.json();
+                        if (body && body.error) {
+                            message = body.error;
+                        }
+                    } catch (e) { /* no JSON body */ }
+                    throw new Error(message);
+                }
+                return response.status === 204 ? null : response.json();
+            }
+
+            function cell(text) {
+                const td = document.createElement('td');
+                td.className = 'px-4 py-3';
+                td.textContent = text;
+                return td;
+            }
+
+            function button(label, className, onClick) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'rounded-lg border px-3 py-1.5 text-xs font-medium ' + className;
+                b.textContent = label;
+                b.addEventListener('click', onClick);
+                return b;
+            }
+
+            function render(customers) {
+                rows.replaceChildren();
+                countBadge.textContent = customers.length;
+                emptyMsg.classList.toggle('hidden', customers.length > 0);
+
+                customers.forEach(function (c) {
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-t border-gray-200';
+                    tr.appendChild(cell(c.id));
+                    tr.appendChild(cell(c.name));
+                    tr.appendChild(cell(c.phone || ''));
+                    tr.appendChild(cell(c.createdAt ? c.createdAt.replace('T', ' ').substring(0, 16) : ''));
+
+                    const actions = document.createElement('td');
+                    actions.className = 'whitespace-nowrap px-4 py-3 text-right';
+                    actions.appendChild(button('Edit', 'mr-1 border-primary-700 text-primary-700 hover:bg-primary-50', function () { openEdit(c); }));
+                    actions.appendChild(button('Delete', 'border-red-700 text-red-700 hover:bg-red-50', function () { remove(c); }));
+                    tr.appendChild(actions);
+                    rows.appendChild(tr);
+                });
+            }
+
+            async function load() {
+                try {
+                    const term = searchBox.value.trim();
+                    const url = term ? API + '?search=' + encodeURIComponent(term) : API;
+                    render(await request(url));
+                } catch (e) {
+                    showAlert(e.message, 'danger');
+                }
+            }
+
+            function openEdit(c) {
+                document.getElementById('edit-id').value = c.id;
+                document.getElementById('edit-name').value = c.name;
+                document.getElementById('edit-phone').value = c.phone || '';
+                editModal.show();
+            }
+
+            async function remove(c) {
+                if (!confirm('Delete ' + c.name + '?')) {
+                    return;
+                }
+                try {
+                    await request(API + '/' + c.id, {method: 'DELETE'});
+                    showAlert('Customer deleted.', 'success');
+                    load();
+                } catch (e) {
+                    showAlert(e.message, 'danger');
+                }
+            }
+
+            document.getElementById('add-form').addEventListener('submit', async function (event) {
+                event.preventDefault();
+                const name = document.getElementById('add-name').value;
+                const phone = document.getElementById('add-phone').value;
+                try {
+                    await request(API, {method: 'POST', body: JSON.stringify({name: name, phone: phone})});
+                    event.target.reset();
+                    showAlert('Customer saved.', 'success');
+                    load();
+                } catch (e) {
+                    showAlert(e.message, 'danger');
+                }
+            });
+
+            document.getElementById('edit-form').addEventListener('submit', async function (event) {
+                event.preventDefault();
+                const id = document.getElementById('edit-id').value;
+                const name = document.getElementById('edit-name').value;
+                const phone = document.getElementById('edit-phone').value;
+                try {
+                    await request(API + '/' + id, {method: 'PUT', body: JSON.stringify({name: name, phone: phone})});
+                    editModal.hide();
+                    showAlert('Customer updated.', 'success');
+                    load();
+                } catch (e) {
+                    showAlert(e.message, 'danger');
+                }
+            });
+
+            let searchTimer;
+            searchBox.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(load, 250);
+            });
+
+            load();
+        </script>
+    </body>
+</html>
