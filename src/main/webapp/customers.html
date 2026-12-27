@@ -19,9 +19,13 @@
             <div class="grid gap-6 lg:grid-cols-3">
                 <form id="add-form" class="h-fit rounded-lg border border-gray-200 bg-white p-4 shadow-sm" novalidate>
                     <h2 class="mb-4 font-semibold text-gray-900">Add customer</h2>
-                    <label for="add-name" class="mb-2 block text-sm font-medium text-gray-900">Name</label>
-                    <input type="text" id="add-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
-                    <label for="add-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone</label>
+                    <label for="add-first-name" class="mb-2 block text-sm font-medium text-gray-900">First name</label>
+                    <input type="text" id="add-first-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                    <label for="add-last-name" class="mb-2 block text-sm font-medium text-gray-900">Last name</label>
+                    <input type="text" id="add-last-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                    <label for="add-email" class="mb-2 block text-sm font-medium text-gray-900">Email</label>
+                    <input type="email" id="add-email" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="254" required>
+                    <label for="add-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone number</label>
                     <input type="text" id="add-phone" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="20">
                     <button type="submit" class="w-full rounded-lg bg-primary-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-4 focus:ring-primary-300">Save</button>
                 </form>
@@ -38,8 +42,10 @@
                                 <tr>
                                     <th class="px-4 py-3">#</th>
                                     <th class="px-4 py-3">Name</th>
+                                    <th class="px-4 py-3">Email</th>
                                     <th class="px-4 py-3">Phone</th>
                                     <th class="px-4 py-3">Created</th>
+                                    <th class="px-4 py-3">Status</th>
                                     <th class="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -55,10 +61,18 @@
             <form id="edit-form" class="relative w-full max-w-md rounded-lg bg-white p-5 shadow" novalidate>
                 <h2 class="mb-4 text-lg font-semibold text-gray-900">Edit customer</h2>
                 <input type="hidden" id="edit-id">
-                <label for="edit-name" class="mb-2 block text-sm font-medium text-gray-900">Name</label>
-                <input type="text" id="edit-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
-                <label for="edit-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone</label>
+                <label for="edit-first-name" class="mb-2 block text-sm font-medium text-gray-900">First name</label>
+                <input type="text" id="edit-first-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                <label for="edit-last-name" class="mb-2 block text-sm font-medium text-gray-900">Last name</label>
+                <input type="text" id="edit-last-name" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="100" required>
+                <label for="edit-email" class="mb-2 block text-sm font-medium text-gray-900">Email</label>
+                <input type="email" id="edit-email" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="254" required>
+                <label for="edit-phone" class="mb-2 block text-sm font-medium text-gray-900">Phone number</label>
                 <input type="text" id="edit-phone" class="mb-4 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500" maxlength="20">
+                <label class="mb-4 flex items-center gap-2 text-sm font-medium text-gray-900">
+                    <input type="checkbox" id="edit-active" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                    Active
+                </label>
                 <div class="flex justify-end gap-2">
                     <button type="button" id="edit-cancel" class="rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100">Cancel</button>
                     <button type="submit" class="rounded-lg bg-primary-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-800 focus:outline-none focus:ring-4 focus:ring-primary-300">Save changes</button>
@@ -126,13 +140,16 @@
                 countBadge.textContent = customers.length;
                 emptyMsg.classList.toggle('hidden', customers.length > 0);
 
-                customers.forEach(function (c) {
+                customers.forEach(function (c, index) {
+                    const number = index + 1;
                     const tr = document.createElement('tr');
                     tr.className = 'border-t border-gray-200';
-                    tr.appendChild(cell(c.id));
-                    tr.appendChild(cell(c.name));
-                    tr.appendChild(cell(c.phone || ''));
-                    tr.appendChild(cell(c.createdAt ? c.createdAt.replace('T', ' ').substring(0, 16) : ''));
+                    tr.appendChild(cell(number));
+                    tr.appendChild(cell(c.firstName + ' ' + c.lastName));
+                    tr.appendChild(cell(c.email || ''));
+                    tr.appendChild(cell(c.phoneNumber || ''));
+                    tr.appendChild(cell(c.dateCreated || ''));
+                    tr.appendChild(cell(c.isActive ? 'Active' : 'Inactive'));
 
                     const actions = document.createElement('td');
                     actions.className = 'whitespace-nowrap px-4 py-3 text-right';
@@ -155,13 +172,16 @@
 
             function openEdit(c) {
                 document.getElementById('edit-id').value = c.id;
-                document.getElementById('edit-name').value = c.name;
-                document.getElementById('edit-phone').value = c.phone || '';
+                document.getElementById('edit-first-name').value = c.firstName;
+                document.getElementById('edit-last-name').value = c.lastName;
+                document.getElementById('edit-email').value = c.email || '';
+                document.getElementById('edit-active').checked = c.isActive;
+                document.getElementById('edit-phone').value = c.phoneNumber || '';
                 editModal.show();
             }
 
             async function remove(c) {
-                if (!confirm('Delete ' + c.name + '?')) {
+                if (!confirm('Delete ' + c.firstName + ' ' + c.lastName + '?')) {
                     return;
                 }
                 try {
@@ -173,12 +193,19 @@
                 }
             }
 
+            function readForm(prefix) {
+                const value = function (key) {
+                    return document.getElementById(prefix + '-' + key).value;
+                };
+                return {firstName: value('first-name'), lastName: value('last-name'),
+                    email: value('email'), phoneNumber: value('phone')};
+            }
+
             document.getElementById('add-form').addEventListener('submit', async function (event) {
                 event.preventDefault();
-                const name = document.getElementById('add-name').value;
-                const phone = document.getElementById('add-phone').value;
+                const customer = readForm('add');
                 try {
-                    await request(API, {method: 'POST', body: JSON.stringify({name: name, phone: phone})});
+                    await request(API, {method: 'POST', body: JSON.stringify(customer)});
                     event.target.reset();
                     showAlert('Customer saved.', 'success');
                     load();
@@ -190,10 +217,10 @@
             document.getElementById('edit-form').addEventListener('submit', async function (event) {
                 event.preventDefault();
                 const id = document.getElementById('edit-id').value;
-                const name = document.getElementById('edit-name').value;
-                const phone = document.getElementById('edit-phone').value;
+                const customer = readForm('edit');
+                customer.isActive = document.getElementById('edit-active').checked;
                 try {
-                    await request(API + '/' + id, {method: 'PUT', body: JSON.stringify({name: name, phone: phone})});
+                    await request(API + '/' + id, {method: 'PUT', body: JSON.stringify(customer)});
                     editModal.hide();
                     showAlert('Customer updated.', 'success');
                     load();

@@ -4,18 +4,19 @@ import com.mycompany.barbermanagement.entity.BaseEntity;
 import com.mycompany.barbermanagement.repository.GenericRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Reusable add, update, delete, view and edit logic for any model that extends BaseEntity.
- * Ids arrive as strings (from URLs or forms). An id that is not a number matches no record.
+ * Ids arrive as strings (from URLs or forms). An id that is not a GUID matches no record.
  *
  * @param <T> the model class
  */
 public class GenericService<T extends BaseEntity> {
 
-    private final GenericRepository<T, Long> repository;
+    private final GenericRepository<T, UUID> repository;
 
-    public GenericService(GenericRepository<T, Long> repository) {
+    public GenericService(GenericRepository<T, UUID> repository) {
         this.repository = repository;
     }
 
@@ -48,10 +49,10 @@ public class GenericService<T extends BaseEntity> {
         return parse(id).flatMap(repository::findById);
     }
 
-    private static Optional<Long> parse(String id) {
+    private static Optional<UUID> parse(String id) {
         try {
-            return Optional.of(Long.valueOf(id));
-        } catch (NumberFormatException e) {
+            return Optional.of(UUID.fromString(id));
+        } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
     }

@@ -1,10 +1,11 @@
 package com.mycompany.barbermanagement.controller;
 
 import com.mycompany.barbermanagement.entity.Customer;
-import com.mycompany.barbermanagement.repository.CustomerRepository;
+import com.mycompany.barbermanagement.service.CustomerService;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import javax.persistence.PersistenceException;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.GET;
@@ -20,7 +21,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 /**
- * CRUD endpoints for customers, served under /resources/customers.
+ * CRUD endpoints for customers (ids are GUIDs), served under /resources/customers.
  *
  * GET    /resources/customers[?search=text]   list (optionally filtered by name)
  * GET    /resources/customers/{id}            read one
@@ -33,88 +34,101 @@ import javax.ws.rs.core.UriInfo;
 @Consumes(MediaType.APPLICATION_JSON)
 public class CustomerController {
 
-    private static final int NAME_MAX = 100;
-    private static final int PHONE_MAX = 20;
-
-    private final CustomerRepository repository = new CustomerRepository();
+    private final CustomerService service = new CustomerService();
 
     @GET
     public List<Customer> list(@QueryParam("search") String search) {
         if (search != null && !search.trim().isEmpty()) {
-            return repository.findByNameContaining(search.trim());
+            return service.search(search.trim());
         }
-        return repository.findAll();
+        return service.view();
     }
 
     @GET
     @Path("{id}")
-    public Response get(@PathParam("id") Long id) {
-        return repository.findById(id)
+    public Response get(@PathParam("id") String id) {
+        return service.edit(id)
                 .map(customer -> Response.ok(customer).build())
                 .orElseGet(() -> notFound(id));
     }
 
     @POST
     public Response create(Customer input, @Context UriInfo uriInfo) {
-        Response invalid = validate(input);
+        Response invalid = validate(input, null);
         if (invalid != null) {
             return invalid;
         }
-        Customer customer = new Customer();
-        customer.setName(input.getName().trim());
-        customer.setPhone(cleanPhone(input.getPhone()));
-
-        Customer saved = repository.save(customer);
-        URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(saved.getId())).build();
-        return Response.created(location).entity(saved).build();
+        try {
+            Customer saved = service.add(input);
+            URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(saved.getId())).build();
+            return Response.created(location).entity(saved).build();
+        } catch (PersistenceException e) {
+            return duplicate();
+        }
     }
 
     @PUT
     @Path("{id}")
-    public Response update(@PathParam("id") Long id, Customer input) {
-        Response invalid = validate(input);
+    public Response update(@PathParam("id") String id, Customer input) {
+        if (!service.edit(id).isPresent()) {
+            return notFound(id);
+        }
+        Response invalid = validate(input, id);
         if (invalid != null) {
             return invalid;
         }
-        return repository.findById(id)
-                .map(existing -> {
-                    existing.setName(input.getName().trim());
-                    existing.setPhone(cleanPhone(input.getPhone()));
-                    return Response.ok(repository.update(existing)).build();
-                })
-                .orElseGet(() -> notFound(id));
+        try {
+            return service.update(input, id)
+                    .map(customer -> Response.ok(customer).build())
+                    .orElseGet(() -> notFound(id));
+        } catch (PersistenceException e) {
+            return duplicate();
+        }
     }
 
     @DELETE
     @Path("{id}")
-    public Response delete(@PathParam("id") Long id) {
-        return repository.deleteById(id) ? Response.noContent().build() : notFound(id);
+    public Response delete(@PathParam("id") String id) {
+        return service.delete(id) ? Response.noContent().build() : notFound(id);
     }
 
-    /** @return an error response if the input is invalid, otherwise null */
-    private Response validate(Customer input) {
-        if (input == null || input.getName() == null || input.getName().trim().isEmpty()) {
-            return badRequest("Name is required.");
+    /** @return an error response if the input cannot be saved, otherwise null */
+    private Response validate(Customer input, String id) {
+        if (input == null || isBlank(input.getFirstName()) || isBlank(input.getLastName())
+                || isBlank(input.getEmail())) {
+            return error(Response.Status.BAD_REQUEST, "First name, last name and email are required.");
         }
-        if (input.getName().trim().length() > NAME_MAX) {
-            return badRequest("Name must be at most " + NAME_MAX + " characters.");
+        if (tooLong(input.getFirstName(), 100) || tooLong(input.getLastName(), 100)
+                || tooLong(input.getEmail(), 254) || tooLong(input.getPhoneNumber(), 20)) {
+            return error(Response.Status.BAD_REQUEST, "One of the fields is too long.");
         }
-        if (input.getPhone() != null && input.getPhone().trim().length() > PHONE_MAX) {
-            return badRequest("Phone must be at most " + PHONE_MAX + " characters.");
+        if (service.emailTaken(input.getEmail(), id)) {
+            return error(Response.Status.CONFLICT, "That email address is already used.");
+        }
+        if (service.phoneTaken(input.getPhoneNumber(), id)) {
+            return error(Response.Status.CONFLICT, "That phone number is already used.");
         }
         return null;
     }
 
-    private static String cleanPhone(String phone) {
-        return phone == null || phone.trim().isEmpty() ? null : phone.trim();
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
-    private static Response badRequest(String message) {
-        return Response.status(Response.Status.BAD_REQUEST).entity(Collections.singletonMap("error", message)).build();
+    private static boolean tooLong(String value, int max) {
+        return value != null && value.trim().length() > max;
     }
 
-    private static Response notFound(Long id) {
-        return Response.status(Response.Status.NOT_FOUND)
-                .entity(Collections.singletonMap("error", "Customer " + id + " not found.")).build();
+    /** The database unique keys catch two requests saving the same value at once. */
+    private static Response duplicate() {
+        return error(Response.Status.CONFLICT, "That email address or phone number is already used.");
+    }
+
+    private static Response notFound(String id) {
+        return error(Response.Status.NOT_FOUND, "Customer " + id + " not found.");
+    }
+
+    private static Response error(Response.Status status, String message) {
+        return Response.status(status).entity(Collections.singletonMap("error", message)).build();
     }
 }

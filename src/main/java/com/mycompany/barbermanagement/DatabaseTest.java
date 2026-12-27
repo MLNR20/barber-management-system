@@ -12,8 +12,12 @@ public class DatabaseTest {
         EntityManager em = JPAUtil.em();
         try {
             Customer c = new Customer();
-            c.setName("Test Client");
-            c.setPhone("09171234567");
+            c.setFirstName("Test");
+            c.setLastName("Client");
+            // Email and phone must be unique, so vary them on every run
+            long stamp = System.currentTimeMillis();
+            c.setEmail("test" + stamp + "@example.com");
+            c.setPhoneNumber(String.valueOf(stamp));
 
             em.getTransaction().begin();
             em.persist(c);
